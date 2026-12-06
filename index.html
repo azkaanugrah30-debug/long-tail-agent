@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Long Tail Agent — Autonomous Analyst for Solana Markets</title>
+<meta name="description" content="Long Tail Agent is a rule-based autonomous analyst for Solana markets: it watches CoinGecko onchain data, scores signals, and writes a plain-language briefing every 10 minutes.">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="wrap topbar-inner">
+    <div class="brand">
+      <span class="logo" aria-hidden="true">LA</span>
+      <div>
+        <h1>Long Tail Agent</h1>
+        <p class="tagline">Autonomous analyst for Solana markets · rule-based, no hype</p>
+      </div>
+    </div>
+    <div class="topbar-meta">
+      <span class="status-pill" id="agentStatus"><span class="dot"></span>Online</span>
+      <span class="meta-line">Last run <strong id="lastRun">—</strong></span>
+      <span class="meta-line">Next run in <strong id="nextRun">—</strong></span>
+      <div class="price-chips">
+        <span class="chip" id="solChip">SOL —</span>
+        <span class="chip" id="btcChip">BTC —</span>
+      </div>
+    </div>
+  </div>
+  <div class="wrap attrib-bar">Data by <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener">CoinGecko API</a> · Built for the <a href="https://superteam.fun/earn/hackathon/long-tail" target="_blank" rel="noopener">Long Tail Hackathon</a> (CoinGecko API × Superteam)</div>
+</header>
+
+<main class="wrap">
+  <div id="statusBar" class="status" role="status">Agent briefing loading…</div>
+
+  <section class="hero" aria-label="Agent status at a glance">
+    <div class="card regime-card" id="regimeCard">
+      <p class="card-label">Market regime</p>
+      <div class="regime-badge" id="regimeBadge">—</div>
+      <p class="regime-rule" id="regimeRule">—</p>
+      <dl class="breadth" id="breadthStats"></dl>
+    </div>
+
+    <div class="card briefing-card">
+      <p class="card-label">Agent briefing <span class="card-time" id="briefingTime">—</span></p>
+      <div id="briefingParts"><p class="loading">Loading the agent&rsquo;s briefing…</p></div>
+    </div>
+
+    <div class="card topsignal-card">
+      <p class="card-label">Top signal</p>
+      <div class="score-row"><span class="big-score" id="topScore">—</span><span class="score-cap">/ 100<br><span id="topSeverity">—</span></span></div>
+      <p class="top-title" id="topSignalTitle">—</p>
+      <p class="top-detail" id="topSignalDetail">—</p>
+      <p class="top-change" id="topSignalChange"></p>
+    </div>
+  </section>
+
+  <section class="card" id="findingsSection">
+    <div class="section-head">
+      <h2>Findings <span class="count" id="findingCount"></span></h2>
+      <div class="filters">
+        <div class="sev-chips" id="sevFilters" role="group" aria-label="Filter by severity">
+          <button type="button" data-sev="all" class="chip-btn active">All</button>
+          <button type="button" data-sev="high" class="chip-btn sev-high">High</button>
+          <button type="button" data-sev="medium" class="chip-btn sev-medium">Medium</button>
+          <button type="button" data-sev="low" class="chip-btn sev-low">Low</button>
+        </div>
+        <select id="typeFilter" aria-label="Filter by type">
+          <option value="all">All types</option>
+          <option value="SURGE">Surge</option>
+          <option value="DUMP">Dump</option>
+          <option value="RWA">Tokenized stock</option>
+          <option value="FRESH">Fresh listing</option>
+          <option value="FLOW">Flow</option>
+        </select>
+        <select id="sortSelect" aria-label="Sort findings">
+          <option value="score">Top score first</option>
+          <option value="severity">Severity first</option>
+        </select>
+      </div>
+    </div>
+    <p class="section-note">Every finding is scored 0–100 from the size of the move, the volume behind it and how fresh it is. Click a finding to see the evidence and the agent&rsquo;s reasoning.</p>
+    <div id="findingsList"><p class="loading">Loading findings…</p></div>
+    <p class="empty-note" id="noFindings" hidden>No finding matches these filters.</p>
+  </section>
+
+  <div class="duo">
+    <section class="card">
+      <h2>Watchlist</h2>
+      <p class="section-note">Top 3 movers plus the top tokenized stocks — with how each one moved since the last run.</p>
+      <table class="watch-table">
+        <thead><tr><th>Pool</th><th class="num">24h</th><th class="num">Vol 24h</th><th>Since last run</th></tr></thead>
+        <tbody id="watchlistBody"><tr><td colspan="4" class="loading">Loading…</td></tr></tbody>
+      </table>
+    </section>
+
+    <section class="card">
+      <h2>Run log</h2>
+      <p class="section-note">What the agent checked on its last run, and what it passed over.</p>
+      <div id="runLogBody"><p class="loading">Loading…</p></div>
+      <p class="cross-check" id="crossCheck"></p>
+      <h3 class="subhead">Run history</h3>
+      <div class="run-strip" id="runHistory"></div>
+      <div id="ignoredBlock">
+        <h3 class="subhead">Passed over</h3>
+        <ul class="ignored-list" id="ignoredList"></ul>
+      </div>
+    </section>
+  </div>
+
+  <section class="card" id="resolvedSection" hidden>
+    <h2>Resolved since last run</h2>
+    <p class="section-note">Signals that flagged on the previous run but no longer meet the bar.</p>
+    <ul class="resolved-list" id="resolvedList"></ul>
+  </section>
+
+  <details class="card api-settings" id="apiSettings">
+    <summary>API settings (optional)</summary>
+    <p class="section-note">The agent briefing works without a key (public CoinGecko endpoints). If you have a CoinGecko Pro API key — for example the free Analyst key from the Long Tail Hackathon — paste it here: requests then go to the Pro API (pro-api.coingecko.com) with the x-cg-pro-api-key header, for higher rate limits plus the Pro-only top gainers/losers list. It is stored only in your browser (localStorage) and never leaves your device except in requests to pro-api.coingecko.com.</p>
+    <div class="key-row">
+      <input id="apiKeyInput" type="password" placeholder="CoinGecko API key (optional)" autocomplete="off" spellcheck="false">
+      <button id="saveKey" class="btn" type="button">Save key</button>
+      <button id="clearKey" class="btn danger" type="button">Remove</button>
+    </div>
+    <p id="keyStatus" class="key-status">No API key saved — using public endpoints.</p>
+  </details>
+</main>
+
+<footer class="wrap site-footer">
+  <p><strong>Long Tail Agent</strong> — a rule-based autonomous analyst agent for Solana markets. It applies fixed detection rules to live CoinGecko data and writes a plain-language briefing. It does not use a large language model. Market data by <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener">CoinGecko API</a>. Built for the <a href="https://superteam.fun/earn/hackathon/long-tail" target="_blank" rel="noopener">Long Tail Hackathon</a> (CoinGecko API × Superteam), AI Agents track.</p>
+  <p>Solana data: onchain pools and DEX activity on Solana, with links to <a href="https://solscan.io/" target="_blank" rel="noopener">Solscan</a> for verification. Not financial advice — do your own research.</p>
+  <p class="footer-meta"><span id="lastUpdated">Last updated: —</span> · <span id="cacheState">—</span></p>
+</footer>
+
+<script src="app.js"></script>
+</body>
+</html>
